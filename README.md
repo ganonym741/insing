@@ -103,6 +103,16 @@ After running `git config core.hooksPath .githooks`:
 
 ---
 
+## Support Insing
+
+If Insing helps you enjoy music and lyrics, you can support the author directly:
+
+<a href="https://www.buymeacoffee.com/gdeev" target="_blank">
+  <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="48" />
+</a>
+
+---
+
 ## Credits & Supporting LRCLIB
 
 Insing relies on **[LRCLIB](https://lrclib.net/)**—a free, open-source, crowdsourced lyrics service created and maintained by **Tran Xuan Thang**—to fetch plain and time-synced lyrics without paywalls or API keys.
