@@ -60,3 +60,13 @@ export function dispatchBrowserMedia(media: NowPlayingState | null): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent(BROWSER_PREVIEW_MEDIA_EVENT, { detail: media }));
 }
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (isTauriRuntime()) {
+    await tauriInvoke<void>('open_external_url', { url });
+    return;
+  }
+  if (typeof window !== 'undefined') {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+}

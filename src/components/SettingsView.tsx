@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
+  Coffee,
   Download,
+  ExternalLink,
   FileText,
+  Heart,
   Languages,
   Music,
   Palette,
@@ -16,6 +19,7 @@ import {
   BROWSER_PREVIEW_MEDIA_EVENT,
   dispatchBrowserMedia,
   isTauriRuntime,
+  openExternalUrl,
   tauriInvoke,
   tauriListen,
 } from '../lib/platform';
@@ -48,7 +52,7 @@ import {
   type TransliterationPackPayload,
 } from '../types';
 
-type TabId = 'appearance' | 'library' | 'packs' | 'media';
+type TabId = 'appearance' | 'library' | 'packs' | 'media' | 'support';
 
 const FONT_PRESETS = [
   { label: 'Inter / System Sans', value: 'Inter, "Segoe UI", system-ui, -apple-system, sans-serif' },
@@ -176,6 +180,9 @@ export const SettingsView: React.FC = () => {
       );
       tauriListen<string>('library-updated', () => {
         refreshLibrary();
+      }).then((u) => cleanups.push(u));
+      tauriListen<TabId>('navigate-settings-tab', (tab) => {
+        setActiveTab(tab);
       }).then((u) => cleanups.push(u));
     } else if (typeof window !== 'undefined') {
       const onMedia = (e: Event) => {
@@ -362,6 +369,12 @@ export const SettingsView: React.FC = () => {
           onClick={() => setActiveTab('media')}
         >
           <Activity size={16} /> Media Monitor & Test
+        </button>
+        <button
+          className={`nav-item ${activeTab === 'support' ? 'active' : ''}`}
+          onClick={() => setActiveTab('support')}
+        >
+          <Heart size={16} /> Support & Credits
         </button>
       </aside>
 
@@ -931,6 +944,76 @@ export const SettingsView: React.FC = () => {
                     <Play size={13} /> {sample.label}
                   </button>
                 ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'support' && (
+          <div>
+            <h1 className="section-title">Support & Credits</h1>
+            <p className="section-subtitle">
+              Insing is 100% free and open source. If you find it helpful, consider supporting the
+              developer and the free lyrics database powering it.
+            </p>
+
+            <div className="card">
+              <h2 className="card-title">Support Insing Developer (gdeev)</h2>
+              <p style={{ fontSize: 13, color: '#cbd5e1', marginTop: 0, lineHeight: 1.6 }}>
+                Built and maintained as a free cross-platform desktop app with no subscriptions or
+                ads.
+              </p>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  className="bmc-btn"
+                  onClick={() => openExternalUrl('https://www.buymeacoffee.com/gdeev')}
+                >
+                  <span>☕</span>
+                  <span>Buy me a coffee</span>
+                </button>
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => openExternalUrl('https://github.com/ganonym741/insing')}
+                >
+                  <ExternalLink size={14} /> GitHub Repository
+                </button>
+              </div>
+            </div>
+
+            <div className="card">
+              <h2 className="card-title">Support LRCLIB (lrclib.net)</h2>
+              <p style={{ fontSize: 13, color: '#cbd5e1', marginTop: 0, lineHeight: 1.6 }}>
+                Synced and plain lyrics are fetched for free without API keys from{' '}
+                <strong>LRCLIB</strong>, created and maintained by{' '}
+                <strong>Tran Xuan Thang</strong>. Support LRCLIB directly to help keep the service
+                free for everyone:
+              </p>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  className="bmc-btn"
+                  onClick={() => openExternalUrl('https://www.buymeacoffee.com/thangtran')}
+                >
+                  <Coffee size={15} />
+                  <span>Buy LRCLIB a coffee</span>
+                </button>
+                <button
+                  className="btn btn-primary"
+                  onClick={() => openExternalUrl('https://github.com/sponsors/tranxuanthang')}
+                >
+                  <Heart size={14} /> GitHub Sponsors
+                </button>
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => openExternalUrl('https://paypal.me/tranxuanthang98')}
+                >
+                  <ExternalLink size={14} /> PayPal
+                </button>
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => openExternalUrl('https://lrclib.net/')}
+                >
+                  <ExternalLink size={14} /> lrclib.net
+                </button>
               </div>
             </div>
           </div>

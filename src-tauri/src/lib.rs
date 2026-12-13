@@ -63,6 +63,31 @@ fn open_settings_window(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !trimmed.starts_with("https://")
+        || trimmed
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || "\"'&|;<>`$".contains(c))
+    {
+        return Err("Only safe https:// URLs are permitted".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    let status = std::process::Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", trimmed])
+        .spawn();
+    #[cfg(target_os = "macos")]
+    let status = std::process::Command::new("open").arg(trimmed).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let status = std::process::Command::new("xdg-open").arg(trimmed).spawn();
+
+    status
+        .map(|_| ())
+        .map_err(|e| format!("Failed opening URL: {e}"))
+}
+
+#[tauri::command]
 fn toggle_overlay_visibility(app: AppHandle) -> Result<bool, String> {
     if let Some(win) = app.get_webview_window("overlay") {
         let visible = win.is_visible().unwrap_or(true);
@@ -132,10 +157,18 @@ pub fn run() {
             let settings_item =
                 MenuItemBuilder::with_id("open_settings", "Settings & Lyrics Library")
                     .build(app)?;
+            let support_item =
+                MenuItemBuilder::with_id("open_support", "Support & Credits").build(app)?;
             let quit_item = MenuItemBuilder::with_id("quit", "Quit Insing").build(app)?;
 
             let menu = MenuBuilder::new(app)
-                .items(&[&toggle_item, &lock_item, &settings_item, &quit_item])
+                .items(&[
+                    &toggle_item,
+                    &lock_item,
+                    &settings_item,
+                    &support_item,
+                    &quit_item,
+                ])
                 .build()?;
 
             let mut tray_builder = TrayIconBuilder::with_id("insing-tray")
@@ -151,6 +184,10 @@ pub fn run() {
                     }
                     "open_settings" => {
                         let _ = open_settings_window(app_handle.clone());
+                    }
+                    "open_support" => {
+                        let _ = open_settings_window(app_handle.clone());
+                        let _ = app_handle.emit("navigate-settings-tab", "support");
                     }
                     "quit" => {
                         app_handle.exit(0);
@@ -172,6 +209,7 @@ pub fn run() {
             get_click_through,
             set_overlay_always_on_top,
             open_settings_window,
+            open_external_url,
             toggle_overlay_visibility,
             lyrics_store::load_lyrics_library,
             lyrics_store::get_saved_lyrics,
