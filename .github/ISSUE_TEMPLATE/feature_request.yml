@@ -1,0 +1,19 @@
+name: Feature Request
+description: Suggest an improvement, overlay customization, or new transliteration pack
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe how you'd like it to work.
+    validations:
+      required: true

@@ -1,0 +1,46 @@
+name: Bug Report
+description: Report a bug in Insing (overlay, media detection, lyrics fetching, or transliteration)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows (x64)
+        - Windows (ARM64)
+        - Windows (x86)
+        - macOS (Apple Silicon / ARM64)
+        - macOS (Intel / x64)
+        - Linux (amd64)
+        - Linux (ARM64)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Insing Version
+      placeholder: "e.g. 0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: player
+    attributes:
+      label: Media Player / Browser
+      placeholder: "e.g. Spotify Desktop, Chrome (YouTube), VLC"
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Play ...
+        2. Open ...
+        3. Observe ...
