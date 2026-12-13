@@ -3,8 +3,26 @@
 A **$0, subscription-free, cross-platform desktop floating lyrics overlay** for **Windows, macOS, and Linux**, built with **Tauri v2, Rust, React, and TypeScript**.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-indigo.svg)](LICENSE)
+[![Download Latest Release](https://img.shields.io/github/v/release/ganonym741/insing?label=Download&color=6366f1)](https://github.com/ganonym741/insing/releases/latest)
 [![Built with Tauri v2](https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white)](https://tauri.app/)
 [![Lyrics by LRCLIB](https://img.shields.io/badge/Lyrics-LRCLIB-22c55e)](https://lrclib.net/)
+
+---
+
+## Download & Install (End Users)
+
+**No developer tools (Node.js, Rust, Visual Studio, or Xcode) are required to run Insing.** Download the installer for your OS from **[GitHub Releases](https://github.com/ganonym741/insing/releases/latest)**:
+
+- **Windows (10 / 11 — `x64`, `ARM64`, `x86`):**
+  - Download `Insing_*_setup.exe` (or `.msi`) and run it.
+  - Windows 11 includes Edge WebView2 by default; on older Windows 10 machines, the installer automatically sets up WebView2 if missing.
+  - *Unsigned app notice:* Because Insing is a $0 open-source project without a paid code-signing certificate, Windows SmartScreen may show *"Unknown publisher"* — click **More info → Run anyway**.
+- **macOS (`Universal`, `Apple Silicon arm64`, `Intel x64`):**
+  - Download the `.dmg` and drag **Insing.app** into **Applications**.
+  - *Unsigned app notice:* On first launch, allow it in **System Settings → Privacy & Security → Open Anyway** (or run `xattr -cr /Applications/Insing.app`). Grant Automation permission if prompted when reading Apple Music / Spotify.
+- **Linux (`amd64` / `x64`, `ARM64`):**
+  - Install the `.deb` / `.rpm` package (`sudo apt install ./Insing_*.deb`) to auto-resolve system WebKitGTK/GTK3 runtime libraries, or run the `.AppImage` (`chmod +x Insing_*.AppImage && ./Insing_*.AppImage`; Ubuntu 22.04+ may need `libfuse2`).
+  - *Note:* Always-on-top and click-through overlays work most reliably on X11/XWayland; Wayland behavior varies by compositor.
 
 ---
 
@@ -22,7 +40,7 @@ A **$0, subscription-free, cross-platform desktop floating lyrics overlay** for 
   - Add, paste, edit, or import `.lrc` / `.txt` lyrics for any song when online sources miss a track or need custom timings.
 - **Fully Customizable Transparent Overlay**
   - Always-on-top, frameless transparent window with adjustable background opacity, color, backdrop blur, font family, font size, weight, text outline/shadow, colors, alignment, sync offset (`±250ms`), and layout modes (`dual-line`, `single-line`, `scrolling`, `plain-scroll`).
-  - Toggle click-through lock via the overlay toolbar, system tray, or global shortcut (`Alt+Shift+L`).
+  - Drag from anywhere on the overlay body when unlocked, lock dragging separately via the toolbar **Lock** icon, or enable full mouse pass-through (`Click-Through`) via the pointer button, system tray, or `Alt+Shift+L`.
 - **Downloadable Offline Transliteration Packs**
   - Keep the base app lightweight—download only the language packs you need in **Settings → Transliteration Packs**:
     - **Chinese (Hanzi → Pinyin)** (`mozillazg/pinyin-data` + `@pinyin-pro/data`)
@@ -46,7 +64,9 @@ Insing targets **Windows, macOS, and Linux** across **x64 (amd64), ARM64, and x8
 
 ---
 
-## Quick Start
+## Build from Source (Developers)
+
+The prerequisites below are **only needed if you are compiling Insing from source**.
 
 ### Prerequisites
 - **Node.js** v20+ & **npm**
