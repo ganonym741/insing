@@ -51,6 +51,7 @@ function main() {
   const pkgLockPath = path.join(rootDir, 'package-lock.json');
   const tauriConfPath = path.join(rootDir, 'src-tauri', 'tauri.conf.json');
   const cargoTomlPath = path.join(rootDir, 'src-tauri', 'Cargo.toml');
+  const cargoLockPath = path.join(rootDir, 'src-tauri', 'Cargo.lock');
 
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
   const oldVersion = pkg.version;
@@ -86,6 +87,15 @@ function main() {
       `$1"${nextVersion}"`
     );
     fs.writeFileSync(cargoTomlPath, updatedCargo, 'utf8');
+  }
+
+  if (fs.existsSync(cargoLockPath)) {
+    const cargoLock = fs.readFileSync(cargoLockPath, 'utf8');
+    const updatedLock = cargoLock.replace(
+      /(name\s*=\s*"insing"\r?\nversion\s*=\s*)"[^"]+"/,
+      `$1"${nextVersion}"`
+    );
+    fs.writeFileSync(cargoLockPath, updatedLock, 'utf8');
   }
 
   console.log(nextVersion);

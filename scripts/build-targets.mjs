@@ -68,6 +68,8 @@ function getInstalledRustTargets() {
 
 function main() {
   const strict = process.argv.includes('--strict') || process.env.INSING_STRICT_BUILD === '1';
+  const fast = process.argv.includes('--fast');
+  const noBundle = fast || process.argv.includes('--no-bundle');
   const host = process.platform;
   const hostTargets = HOST_TARGETS[host] ?? [];
 
@@ -109,9 +111,11 @@ function main() {
     return installedTargets.includes(entry.target);
   });
 
+  const extraFlags = noBundle ? ['--no-bundle'] : [];
+
   if (buildable.length === 0) {
     console.log('[build-targets] No host matrix target explicitly installed; running default host build.');
-    const res = runTauriBuild([]);
+    const res = runTauriBuild(extraFlags);
     if (res.status !== 0) {
       process.exit(res.status ?? 1);
     }
@@ -119,9 +123,26 @@ function main() {
   }
 
   console.log('[build-targets] Note: Cross-OS Tauri builds (e.g. macOS/Linux from Windows) require native OS runners or GitHub Actions.');
-  for (const item of buildable) {
+  for (let i = 0; i < buildable.length; i++) {
+    const item = buildable[i];
+    if (fast && i > 0) {
+      console.log(`\n[build-targets] Checking ${item.label} (${item.target})...`);
+      const res = run('cargo', [
+        'check',
+        '--manifest-path',
+        'src-tauri/Cargo.toml',
+        '--target',
+        item.target,
+      ]);
+      if (res.status !== 0) {
+        console.error(`[build-targets] Failed checking ${item.target}`);
+        process.exit(res.status ?? 1);
+      }
+      continue;
+    }
+
     console.log(`\n[build-targets] Building ${item.label} (${item.target})...`);
-    const res = runTauriBuild(['--target', item.target]);
+    const res = runTauriBuild(['--target', item.target, ...extraFlags]);
     if (res.status !== 0) {
       console.error(`[build-targets] Failed building ${item.target}`);
       process.exit(res.status ?? 1);

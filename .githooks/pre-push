@@ -39,7 +39,7 @@ if command -v cargo >/dev/null 2>&1; then
 fi
 
 echo "[pre-push] Compiling runnable targets for current host..."
-npm run build:targets
+node scripts/build-targets.mjs --fast
 
 if [ "${INSING_SKIP_VERSION_BUMP:-0}" = "1" ]; then
   echo "[pre-push] INSING_SKIP_VERSION_BUMP=1 set; skipping auto-versioning."
@@ -59,12 +59,22 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
   exit 1
 fi
 
+CUR_VER=$(node -p "require('./package.json').version")
+if [ -z "$(git tag -l "v${CUR_VER}")" ]; then
+  git tag -a "v${CUR_VER}" -m "Release v${CUR_VER}"
+  echo "[pre-push] Created initial release tag v${CUR_VER}. Proceeding with push (run 'git push --tags' if needed to upload tag)."
+  exit 0
+fi
+
 NEW_VER=$(node scripts/bump-version.mjs --type patch)
 echo "[pre-push] Auto-bumped version to v${NEW_VER}."
 
 git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml
 if [ -f package-lock.json ]; then
   git add package-lock.json
+fi
+if [ -f src-tauri/Cargo.lock ]; then
+  git add src-tauri/Cargo.lock
 fi
 
 git commit --no-verify -m "chore(release): v${NEW_VER}"
