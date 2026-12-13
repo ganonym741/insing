@@ -88,6 +88,11 @@ fn open_external_url(url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
+#[tauri::command]
 fn toggle_overlay_visibility(app: AppHandle) -> Result<bool, String> {
     if let Some(win) = app.get_webview_window("overlay") {
         let visible = win.is_visible().unwrap_or(true);
@@ -210,6 +215,7 @@ pub fn run() {
             set_overlay_always_on_top,
             open_settings_window,
             open_external_url,
+            quit_app,
             toggle_overlay_visibility,
             lyrics_store::load_lyrics_library,
             lyrics_store::get_saved_lyrics,

@@ -8,6 +8,7 @@ import {
   Plus,
   Settings,
   Unlock,
+  X,
 } from 'lucide-react';
 import { findActiveLineIndex, parseLrc, parsePlainLyrics } from '../lib/lrcParser';
 import {
@@ -16,6 +17,7 @@ import {
   BROWSER_PACKS_EVENT,
   BROWSER_PREVIEW_MEDIA_EVENT,
   isTauriRuntime,
+  quitApp,
   tauriInvoke,
   tauriListen,
 } from '../lib/platform';
@@ -431,6 +433,13 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ onOpenSettingsBrowser 
             </button>
             <button className="icon-btn" title="Open Settings" onClick={handleOpenSettings}>
               <Settings size={12} />
+            </button>
+            <button
+              className="icon-btn icon-btn-danger"
+              title="Close Application"
+              onClick={() => quitApp()}
+            >
+              <X size={12} />
             </button>
           </div>
         </div>

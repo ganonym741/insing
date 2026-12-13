@@ -70,3 +70,9 @@ export async function openExternalUrl(url: string): Promise<void> {
     window.open(url, '_blank', 'noopener,noreferrer');
   }
 }
+
+export async function quitApp(): Promise<void> {
+  if (isTauriRuntime()) {
+    await tauriInvoke<void>('quit_app');
+  }
+}

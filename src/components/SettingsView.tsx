@@ -11,6 +11,7 @@ import {
   Palette,
   Play,
   PlusCircle,
+  Power,
   Save,
   Trash2,
   Upload,
@@ -20,6 +21,7 @@ import {
   dispatchBrowserMedia,
   isTauriRuntime,
   openExternalUrl,
+  quitApp,
   tauriInvoke,
   tauriListen,
 } from '../lib/platform';
@@ -376,6 +378,16 @@ export const SettingsView: React.FC = () => {
         >
           <Heart size={16} /> Support & Credits
         </button>
+
+        <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+          <button
+            className="btn btn-danger"
+            style={{ width: '100%' }}
+            onClick={() => quitApp()}
+          >
+            <Power size={14} /> Close Insing
+          </button>
+        </div>
       </aside>
 
       <main className="settings-content">
