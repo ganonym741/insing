@@ -1,0 +1,78 @@
+#!/bin/sh
+set -e
+
+ZERO_SHA="0000000000000000000000000000000000000000"
+PUSHING_BRANCH=0
+PUSHING_TAG_ONLY=1
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$local_sha" = "$ZERO_SHA" ]; then
+    continue
+  fi
+  case "$local_ref" in
+    refs/heads/*)
+      PUSHING_BRANCH=1
+      PUSHING_TAG_ONLY=0
+      ;;
+    refs/tags/*)
+      ;;
+    *)
+      PUSHING_TAG_ONLY=0
+      ;;
+  esac
+done
+
+if [ "$PUSHING_BRANCH" -eq 0 ] && [ "$PUSHING_TAG_ONLY" -eq 1 ]; then
+  echo "[pre-push] Tag-only push detected; skipping bump and checks."
+  exit 0
+fi
+
+echo "[pre-push] Running full code quality validation..."
+npm run lint
+npm run typecheck
+npm test
+npm run build
+
+if command -v cargo >/dev/null 2>&1; then
+  echo "[pre-push] Running Rust clippy..."
+  cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+fi
+
+echo "[pre-push] Compiling runnable targets for current host..."
+npm run build:targets
+
+if [ "${INSING_SKIP_VERSION_BUMP:-0}" = "1" ]; then
+  echo "[pre-push] INSING_SKIP_VERSION_BUMP=1 set; skipping auto-versioning."
+  exit 0
+fi
+
+HEAD_SUBJECT=$(git log -1 --pretty=%s 2>/dev/null || echo "")
+case "$HEAD_SUBJECT" in
+  "chore(release): v"*)
+    echo "[pre-push] Release commit already prepared ($HEAD_SUBJECT). Proceeding with push."
+    exit 0
+    ;;
+esac
+
+if ! git diff --quiet || ! git diff --cached --quiet; then
+  echo "[pre-push] Working tree has uncommitted changes. Commit or stash them before auto-versioning."
+  exit 1
+fi
+
+NEW_VER=$(node scripts/bump-version.mjs --type patch)
+echo "[pre-push] Auto-bumped version to v${NEW_VER}."
+
+git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml
+if [ -f package-lock.json ]; then
+  git add package-lock.json
+fi
+
+git commit --no-verify -m "chore(release): v${NEW_VER}"
+git tag -a "v${NEW_VER}" -m "Release v${NEW_VER}"
+
+echo ""
+echo "[pre-push] Created release commit & tag v${NEW_VER}."
+echo "[pre-push] Because Git resolves the pushed SHA before pre-push runs, re-run:"
+echo "  git push --follow-tags"
+echo "[pre-push] to push v${NEW_VER} and trigger cross-platform builds."
+exit 1

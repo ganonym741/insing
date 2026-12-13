@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+
+echo "[pre-commit] Running Insing code quality checks..."
+
+node scripts/validate-commit-msg.mjs --self-check
+npm run lint
+npm run typecheck
+npm test
+
+if command -v cargo >/dev/null 2>&1; then
+  echo "[pre-commit] Checking Rust formatting and lints..."
+  cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+  cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+else
+  echo "[pre-commit] Rust/cargo not found locally; skipping cargo fmt/clippy."
+fi
+
+echo "[pre-commit] All checks passed."
