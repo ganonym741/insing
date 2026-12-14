@@ -2,6 +2,13 @@
 
 All notable changes to **Insing** will be documented in this file.
 
+## [0.1.1] - 2026-12-14
+
+### Fixed
+- Keep overlay position lock (`Lock` / `Unlock` drag toggle) strictly separate from click-through pass-through mode (`Alt+Shift+L` / tray toggle)
+- Persist `clickThrough` to `config.json` when toggled from the tray menu or global hotkey and sync state across Overlay and Settings windows
+- Preserve non-transparent cursor hit-testing on Windows when overlay background opacity is `0` while click-through is disabled
+
 ## [0.1.0] - 2026-12-14
 
 ### Added
