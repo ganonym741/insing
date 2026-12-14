@@ -169,7 +169,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [nowPlaying, setNowPlaying] = useState<NowPlayingState | null>(null);
 
   // App Update state
-  const [appVersion, setAppVersion] = useState<string>('0.1.3');
+  const [appVersion, setAppVersion] = useState<string>('0.1.0');
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState<boolean>(false);
 
