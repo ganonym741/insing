@@ -1,7 +1,7 @@
 {
   "name": "insing",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Cross-platform floating lyrics overlay with auto media detection, free LRCLIB fetching, local caching, manual song config, and downloadable offline transliteration packs.",
   "type": "module",
   "scripts": {
