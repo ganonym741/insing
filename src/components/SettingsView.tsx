@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  ArrowUpCircle,
+  CheckCircle2,
   Coffee,
   Download,
   ExternalLink,
@@ -12,6 +14,7 @@ import {
   Play,
   PlusCircle,
   Power,
+  RefreshCw,
   Save,
   Trash2,
   Upload,
@@ -43,6 +46,12 @@ import {
   removeInstalledPack,
   savePackPayload,
 } from '../lib/transliteration/packCatalog';
+import {
+  checkForAppUpdates,
+  getAppVersion,
+  GITHUB_RELEASES_PAGE_URL,
+  type UpdateCheckResult,
+} from '../lib/updater';
 import {
   DEFAULT_APP_CONFIG,
   type AppConfig,
@@ -159,6 +168,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // Media Monitor state
   const [nowPlaying, setNowPlaying] = useState<NowPlayingState | null>(null);
 
+  // App Update state
+  const [appVersion, setAppVersion] = useState<string>('0.1.3');
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const [checkingUpdates, setCheckingUpdates] = useState<boolean>(false);
+
+  const runUpdateCheck = useCallback(async (silent = false) => {
+    setCheckingUpdates(true);
+    try {
+      const result = await checkForAppUpdates();
+      setAppVersion(result.currentVersion);
+      setUpdateResult(result);
+      if (!silent) {
+        if (result.status === 'update-available') {
+          setStatusMsg(`New release available: v${result.latestVersion}!`);
+        } else if (result.status === 'up-to-date') {
+          setStatusMsg(`You are on the latest version (v${result.currentVersion}).`);
+        } else if (result.status === 'no-releases') {
+          setStatusMsg('No published public releases found on GitHub yet.');
+        } else if (result.errorMessage) {
+          setStatusMsg(`Update check failed: ${result.errorMessage}`);
+        }
+      }
+    } finally {
+      setCheckingUpdates(false);
+    }
+  }, []);
+
   const refreshLibrary = async () => {
     const items = await loadLyricsLibrary();
     setLibrary(items);
@@ -173,27 +209,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setLoadedPayloads(payloads);
   };
 
-  const applyEditorAction = useCallback((payload: OpenLibraryEditorPayload) => {
-    setActiveTab(payload.tab);
-    if (payload.prefill) {
-      setEditorTitle(payload.prefill.title);
-      setEditorArtist(payload.prefill.artist);
-      setEditorAlbum(payload.prefill.album);
-      setEditorLyrics(payload.prefill.lyricsText);
-      setEditorIsSynced(payload.prefill.isSynced);
-      if (payload.prefill.lyricsText.trim()) {
-        setStatusMsg(
-          `Editing current lyrics for "${payload.prefill.title || 'current track'}".`
-        );
-      } else if (payload.prefill.title.trim()) {
-        setStatusMsg(`Ready to add manual lyrics for "${payload.prefill.title}".`);
+  const applyEditorAction = useCallback(
+    (payload: OpenLibraryEditorPayload) => {
+      setActiveTab(payload.tab);
+      if (payload.autoRunUpdateCheck) {
+        void runUpdateCheck(false);
       }
-      window.setTimeout(() => {
-        editorCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        editorTextareaRef.current?.focus();
-      }, 60);
-    }
-  }, []);
+      if (payload.prefill) {
+        setEditorTitle(payload.prefill.title);
+        setEditorArtist(payload.prefill.artist);
+        setEditorAlbum(payload.prefill.album);
+        setEditorLyrics(payload.prefill.lyricsText);
+        setEditorIsSynced(payload.prefill.isSynced);
+        if (payload.prefill.lyricsText.trim()) {
+          setStatusMsg(
+            `Editing current lyrics for "${payload.prefill.title || 'current track'}".`
+          );
+        } else if (payload.prefill.title.trim()) {
+          setStatusMsg(`Ready to add manual lyrics for "${payload.prefill.title}".`);
+        }
+        window.setTimeout(() => {
+          editorCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          editorTextareaRef.current?.focus();
+        }, 60);
+      }
+    },
+    [runUpdateCheck]
+  );
 
   useEffect(() => {
     if (initialAction) {
@@ -204,9 +246,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   useEffect(() => {
     (async () => {
-      const cfg = await loadAppConfig();
+      const [cfg, ver] = await Promise.all([loadAppConfig(), getAppVersion()]);
       setConfig(cfg);
+      setAppVersion(ver);
       await Promise.all([refreshLibrary(), refreshPacks()]);
+      if (cfg.autoCheckUpdates) {
+        void runUpdateCheck(true);
+      }
 
       if (isTauriRuntime()) {
         try {
@@ -247,7 +293,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
 
     return () => cleanups.forEach((fn) => fn());
-  }, [applyEditorAction]);
+  }, [applyEditorAction, runUpdateCheck]);
 
   const updateConfig = async (patch: Partial<AppConfig>) => {
     const next = { ...config, ...patch };
@@ -438,6 +484,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           onClick={() => setActiveTab('media')}
         >
           <Activity size={16} /> Media Monitor & Test
+        </button>
+        <button
+          className={`nav-item ${activeTab === 'updates' ? 'active' : ''}`}
+          onClick={() => setActiveTab('updates')}
+        >
+          <RefreshCw size={16} />
+          <span>Updates</span>
+          {updateResult?.status === 'update-available' && (
+            <span className="badge badge-cached" style={{ marginLeft: 'auto' }}>
+              New
+            </span>
+          )}
         </button>
         <button
           className={`nav-item ${activeTab === 'support' ? 'active' : ''}`}
@@ -1007,7 +1065,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               )}
             </div>
 
-            <div className="card" ref={editorCardRef}>
+            <div className="card">
               <h2 className="card-title">Simulate Playing Track (for Testing)</h2>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {SAMPLE_TRACKS.map((sample) => (
@@ -1029,6 +1087,148 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         )}
 
+        {activeTab === 'updates' && (
+          <div>
+            <h1 className="section-title">App Updates</h1>
+            <p className="section-subtitle">
+              Checks GitHub Releases for new versions of Insing across Windows, macOS, and Linux.
+            </p>
+
+            <div className="card">
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 600 }}>
+                    Current Installed Version: <code>v{appVersion}</code>
+                  </div>
+                  <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>
+                    Repository: <code>ganonym741/insing</code>
+                  </div>
+                </div>
+                <button
+                  className="btn btn-primary"
+                  disabled={checkingUpdates}
+                  onClick={() => void runUpdateCheck(false)}
+                >
+                  <RefreshCw size={14} />
+                  {checkingUpdates ? 'Checking...' : 'Check for Updates'}
+                </button>
+              </div>
+
+              <div className="checkbox-row" style={{ marginTop: 12 }}>
+                <span>Check for updates automatically on startup</span>
+                <input
+                  type="checkbox"
+                  checked={config.autoCheckUpdates}
+                  onChange={(e) => updateConfig({ autoCheckUpdates: e.target.checked })}
+                />
+              </div>
+            </div>
+
+            {updateResult && (
+              <div className="card">
+                {updateResult.status === 'update-available' && (
+                  <div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        fontSize: 15,
+                        fontWeight: 700,
+                        color: '#86efac',
+                        marginBottom: 8,
+                      }}
+                    >
+                      <ArrowUpCircle size={18} />
+                      <span>
+                        Update Available: v{updateResult.latestVersion} ({updateResult.releaseName})
+                      </span>
+                    </div>
+                    {updateResult.publishedAt && (
+                      <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 8 }}>
+                        Published: {new Date(updateResult.publishedAt).toLocaleString()}
+                      </div>
+                    )}
+                    {updateResult.releaseNotes && (
+                      <pre
+                        style={{
+                          background: 'var(--bg-input)',
+                          border: '1px solid var(--border)',
+                          borderRadius: 8,
+                          padding: 10,
+                          fontSize: 12,
+                          whiteSpace: 'pre-wrap',
+                          color: '#cbd5e1',
+                          margin: '0 0 12px',
+                        }}
+                      >
+                        {updateResult.releaseNotes}
+                      </pre>
+                    )}
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                      {updateResult.recommendedAsset && (
+                        <button
+                          className="btn btn-primary"
+                          onClick={() =>
+                            openExternalUrl(updateResult.recommendedAsset!.downloadUrl)
+                          }
+                        >
+                          <Download size={14} /> Download {updateResult.recommendedAsset.name}
+                        </button>
+                      )}
+                      <button
+                        className="btn btn-secondary"
+                        onClick={() =>
+                          openExternalUrl(updateResult.releaseUrl || GITHUB_RELEASES_PAGE_URL)
+                        }
+                      >
+                        <ExternalLink size={14} /> Open Release Page
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {updateResult.status === 'up-to-date' && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5 }}>
+                    <CheckCircle2 size={18} color="#22c55e" />
+                    <span>
+                      You are running the latest version (<strong>v{updateResult.currentVersion}</strong>
+                      ).
+                    </span>
+                  </div>
+                )}
+
+                {updateResult.status === 'no-releases' && (
+                  <div style={{ fontSize: 13, color: '#cbd5e1' }}>
+                    No published public releases were found on GitHub yet.{' '}
+                    <button
+                      className="btn btn-secondary"
+                      style={{ marginLeft: 8 }}
+                      onClick={() => openExternalUrl(GITHUB_RELEASES_PAGE_URL)}
+                    >
+                      <ExternalLink size={13} /> View GitHub Releases
+                    </button>
+                  </div>
+                )}
+
+                {updateResult.status === 'error' && (
+                  <div style={{ fontSize: 13, color: '#fca5a5' }}>
+                    Could not check for updates: {updateResult.errorMessage}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {activeTab === 'support' && (
           <div>
             <h1 className="section-title">Support & Credits</h1>
@@ -1037,7 +1237,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               developer and the free lyrics database powering it.
             </p>
 
-            <div className="card" ref={editorCardRef}>
+            <div className="card">
               <h2 className="card-title">Support Insing Developer (gdeev)</h2>
               <p style={{ fontSize: 13, color: '#cbd5e1', marginTop: 0, lineHeight: 1.6 }}>
                 Built and maintained as a free cross-platform desktop app with no subscriptions or
@@ -1060,7 +1260,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            <div className="card" ref={editorCardRef}>
+            <div className="card">
               <h2 className="card-title">Support LRCLIB (lrclib.net)</h2>
               <p style={{ fontSize: 13, color: '#cbd5e1', marginTop: 0, lineHeight: 1.6 }}>
                 Synced and plain lyrics are fetched for free without API keys from{' '}

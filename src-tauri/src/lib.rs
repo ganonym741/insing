@@ -188,6 +188,8 @@ pub fn run() {
                     .build(app)?;
             let support_item =
                 MenuItemBuilder::with_id("open_support", "Support & Credits").build(app)?;
+            let updates_item =
+                MenuItemBuilder::with_id("check_updates", "Check for Updates").build(app)?;
             let quit_item = MenuItemBuilder::with_id("quit", "Quit Insing").build(app)?;
 
             let menu = MenuBuilder::new(app)
@@ -195,6 +197,7 @@ pub fn run() {
                     &toggle_item,
                     &lock_item,
                     &settings_item,
+                    &updates_item,
                     &support_item,
                     &quit_item,
                 ])
@@ -217,6 +220,19 @@ pub fn run() {
                     "open_support" => {
                         focus_settings_window(app_handle);
                         let _ = app_handle.emit("navigate-settings-tab", "support");
+                    }
+                    "check_updates" => {
+                        let payload = serde_json::json!({
+                            "tab": "updates",
+                            "autoRunUpdateCheck": true
+                        });
+                        if let Some(pending) = app_handle.try_state::<PendingSettingsAction>() {
+                            if let Ok(mut guard) = pending.0.lock() {
+                                *guard = Some(payload.clone());
+                            }
+                        }
+                        focus_settings_window(app_handle);
+                        let _ = app_handle.emit("open-library-editor", payload);
                     }
                     "quit" => {
                         app_handle.exit(0);

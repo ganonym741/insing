@@ -66,6 +66,7 @@ export interface AppConfig {
   cleanBrowserTitles: boolean;
   syncOffsetMs: number;
   showTrackHeader: boolean;
+  autoCheckUpdates: boolean;
 }
 
 export const DEFAULT_APP_CONFIG: AppConfig = {
@@ -97,6 +98,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   cleanBrowserTitles: true,
   syncOffsetMs: 0,
   showTrackHeader: true,
+  autoCheckUpdates: true,
 };
 
 export type PackKind = 'pinyin' | 'japanese' | 'korean' | 'unicode-map';
@@ -121,7 +123,7 @@ export interface InstalledPackMeta {
   installedAtMs: number;
 }
 
-export type SettingsTabId = 'appearance' | 'library' | 'packs' | 'media' | 'support';
+export type SettingsTabId = 'appearance' | 'library' | 'packs' | 'media' | 'updates' | 'support';
 
 export interface LibraryEditorPrefill {
   title: string;
@@ -134,6 +136,7 @@ export interface LibraryEditorPrefill {
 export interface OpenLibraryEditorPayload {
   tab: SettingsTabId;
   prefill?: LibraryEditorPrefill;
+  autoRunUpdateCheck?: boolean;
 }
 
 export interface TransliterationPackPayload {
