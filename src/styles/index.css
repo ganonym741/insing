@@ -256,6 +256,23 @@ body,
   color: #c7d2fe;
 }
 
+.nav-item-support {
+  color: #fda4af;
+  background: rgba(244, 63, 94, 0.08);
+  border: 1px solid rgba(244, 63, 94, 0.22);
+}
+
+.nav-item-support:hover {
+  background: rgba(244, 63, 94, 0.16);
+  color: #fecdd3;
+}
+
+.nav-item-support.active {
+  background: rgba(244, 63, 94, 0.24);
+  border-color: rgba(244, 63, 94, 0.48);
+  color: #ffe4e6;
+}
+
 .settings-content {
   padding: 24px 28px;
   overflow-y: auto;

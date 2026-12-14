@@ -498,10 +498,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           )}
         </button>
         <button
-          className={`nav-item ${activeTab === 'support' ? 'active' : ''}`}
+          className={`nav-item nav-item-support ${activeTab === 'support' ? 'active' : ''}`}
           onClick={() => setActiveTab('support')}
         >
-          <Heart size={16} /> Support & Credits
+          <Heart size={16} fill="#ef4444" color="#ef4444" /> Support & Credits
         </button>
 
         <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid var(--border)' }}>
