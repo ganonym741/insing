@@ -136,6 +136,7 @@ fn toggle_lock_from_system(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("overlay") {
         let _ = win.set_ignore_cursor_events(next);
     }
+    let _ = lyrics_store::persist_click_through(app, next);
     let _ = app.emit("overlay-lock-changed", next);
 }
 

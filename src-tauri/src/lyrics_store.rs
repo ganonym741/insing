@@ -104,3 +104,22 @@ pub fn save_app_config(app: AppHandle, config_json: String) -> Result<(), String
     let path = config_path(&app)?;
     fs::write(&path, config_json).map_err(|e| format!("Failed writing config: {e}"))
 }
+
+pub fn persist_click_through(app: &AppHandle, locked: bool) -> Result<(), String> {
+    let path = config_path(app)?;
+    let mut obj = if path.exists() {
+        let raw = fs::read_to_string(&path).map_err(|e| format!("Failed reading config: {e}"))?;
+        serde_json::from_str::<serde_json::Value>(&raw)
+            .unwrap_or_else(|_| serde_json::Value::Object(serde_json::Map::new()))
+    } else {
+        serde_json::Value::Object(serde_json::Map::new())
+    };
+
+    if let Some(map) = obj.as_object_mut() {
+        map.insert("clickThrough".to_string(), serde_json::Value::Bool(locked));
+    }
+
+    let formatted = serde_json::to_string_pretty(&obj)
+        .map_err(|e| format!("Failed serializing config: {e}"))?;
+    fs::write(&path, formatted).map_err(|e| format!("Failed writing config: {e}"))
+}

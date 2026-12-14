@@ -275,6 +275,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       tauriListen<NowPlayingState | null>('media-update', setNowPlaying).then((u) =>
         cleanups.push(u)
       );
+      tauriListen<AppConfig>('config-updated', (nextCfg) => {
+        setConfig(nextCfg);
+      }).then((u) => cleanups.push(u));
+      tauriListen<boolean>('overlay-lock-changed', (nextClickThrough) => {
+        setConfig((prev) => ({ ...prev, clickThrough: nextClickThrough }));
+      }).then((u) => cleanups.push(u));
       tauriListen<string>('library-updated', () => {
         refreshLibrary();
       }).then((u) => cleanups.push(u));

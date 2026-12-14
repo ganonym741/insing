@@ -137,6 +137,11 @@ body,
   background: rgba(255, 255, 255, 0.12);
 }
 
+.icon-btn.active {
+  background: rgba(99, 102, 241, 0.35);
+  color: #e0e7ff;
+}
+
 .icon-btn-danger:hover {
   background: rgba(239, 68, 68, 0.45);
   color: #ffffff;

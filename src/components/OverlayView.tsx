@@ -144,6 +144,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ onOpenSettingsBrowser 
 
       tauriListen<boolean>('overlay-lock-changed', (nextClickThrough) => {
         setClickThrough(nextClickThrough);
+        setConfig((prev) => ({ ...prev, clickThrough: nextClickThrough }));
       }).then((u) => cleanups.push(u));
 
       tauriListen<string>('library-updated', () => {
@@ -299,7 +300,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ onOpenSettingsBrowser 
   };
 
   const handleTogglePositionLock = async () => {
-    const updated = { ...config, positionLocked: !config.positionLocked };
+    const updated = { ...config, positionLocked: !config.positionLocked, clickThrough };
     setConfig(updated);
     await saveAppConfig(updated);
   };
@@ -368,10 +369,14 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ onOpenSettingsBrowser 
   };
 
   const handleAdjustOffset = async (deltaMs: number) => {
-    const updated = { ...config, syncOffsetMs: config.syncOffsetMs + deltaMs };
+    const updated = { ...config, syncOffsetMs: config.syncOffsetMs + deltaMs, clickThrough };
     setConfig(updated);
     await saveAppConfig(updated);
   };
+
+  // Prevent transparent background clicks from leaking through on Windows when click-through is OFF
+  const effectiveBgOpacity =
+    !clickThrough && config.backgroundOpacity <= 0 ? 0.01 : config.backgroundOpacity;
 
   const textShadowStyle = useMemo(() => {
     const parts: string[] = [];
@@ -394,7 +399,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ onOpenSettingsBrowser 
       className={`overlay-root ${config.positionLocked ? 'pos-locked' : 'draggable'} ${clickThrough ? 'click-through' : ''}`}
       onMouseDown={handleOverlayMouseDown}
       style={{
-        backgroundColor: hexToRgba(config.backgroundColor, config.backgroundOpacity),
+        backgroundColor: hexToRgba(config.backgroundColor, effectiveBgOpacity),
         backdropFilter:
           config.backdropBlurPx > 0 && config.backgroundOpacity > 0
             ? `blur(${config.backdropBlurPx}px)`
@@ -440,7 +445,8 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ onOpenSettingsBrowser 
               <Edit3 size={12} />
             </button>
             <button
-              className="icon-btn"
+              className={`icon-btn ${config.positionLocked ? 'active' : ''}`}
+              aria-pressed={config.positionLocked}
               title={
                 config.positionLocked
                   ? 'Unlock Overlay Position (allow dragging)'
