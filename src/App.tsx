@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { OverlayView } from './components/OverlayView';
 import { SettingsView } from './components/SettingsView';
 import { getWindowMode, isTauriRuntime } from './lib/platform';
+import type { OpenLibraryEditorPayload } from './types';
 
 export const App: React.FC = () => {
   const [windowMode, setWindowMode] = useState<'overlay' | 'settings'>('overlay');
   const [previewPane, setPreviewPane] = useState<'overlay' | 'settings'>('overlay');
+  const [pendingAction, setPendingAction] = useState<OpenLibraryEditorPayload | null>(null);
   const tauri = isTauriRuntime();
 
   useEffect(() => {
@@ -45,12 +47,20 @@ export const App: React.FC = () => {
       {previewPane === 'overlay' ? (
         <div className="browser-preview-stage">
           <div style={{ width: '100%', maxWidth: 720, minHeight: 180 }}>
-            <OverlayView onOpenSettingsBrowser={() => setPreviewPane('settings')} />
+            <OverlayView
+              onOpenSettingsBrowser={(payload) => {
+                setPendingAction(payload ?? null);
+                setPreviewPane('settings');
+              }}
+            />
           </div>
         </div>
       ) : (
         <div style={{ flex: 1, minHeight: 0 }}>
-          <SettingsView />
+          <SettingsView
+            initialAction={pendingAction}
+            onActionConsumed={() => setPendingAction(null)}
+          />
         </div>
       )}
     </div>

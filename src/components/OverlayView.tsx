@@ -22,6 +22,7 @@ import {
   tauriListen,
 } from '../lib/platform';
 import { loadAppConfig, resolveSongLyrics, saveAppConfig } from '../lib/storage';
+import { cleanTrackMetadata } from '../lib/titleCleaner';
 import { hasNonLatinLetters, transliterateText } from '../lib/transliteration/engine';
 import { loadInstalledPackPayloads } from '../lib/transliteration/packCatalog';
 import {
@@ -29,6 +30,7 @@ import {
   type AppConfig,
   type LyricLine,
   type NowPlayingState,
+  type OpenLibraryEditorPayload,
   type SavedLyricsRecord,
   type TransliterationPackPayload,
 } from '../types';
@@ -49,7 +51,7 @@ function hexToRgba(hex: string, alpha: number): string {
 }
 
 interface OverlayViewProps {
-  onOpenSettingsBrowser?: (prefill?: { title: string; artist: string; album: string }) => void;
+  onOpenSettingsBrowser?: (payload?: OpenLibraryEditorPayload) => void;
 }
 
 export const OverlayView: React.FC<OverlayViewProps> = ({ onOpenSettingsBrowser }) => {
@@ -329,15 +331,39 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ onOpenSettingsBrowser 
 
   const handleOpenSettings = async () => {
     if (isTauriRuntime()) {
-      await tauriInvoke('open_settings_window');
-    } else if (onOpenSettingsBrowser && media) {
-      onOpenSettingsBrowser({
-        title: media.title,
-        artist: media.artist,
-        album: media.album,
-      });
+      await tauriInvoke('open_settings_window', { action: null });
     } else if (onOpenSettingsBrowser) {
       onOpenSettingsBrowser();
+    }
+  };
+
+  const handleOpenManualLyricsEditor = async () => {
+    const cleaned = media
+      ? config.cleanBrowserTitles
+        ? cleanTrackMetadata(media.title, media.artist)
+        : { title: media.title.trim(), artist: media.artist.trim() }
+      : { title: '', artist: '' };
+
+    const lyricsText = lyricsRecord
+      ? lyricsRecord.syncedLyrics || lyricsRecord.plainLyrics
+      : '';
+    const isSynced = lyricsRecord ? Boolean(lyricsRecord.syncedLyrics.trim()) : true;
+
+    const payload: OpenLibraryEditorPayload = {
+      tab: 'library',
+      prefill: {
+        title: lyricsRecord?.title || cleaned.title,
+        artist: lyricsRecord?.artist ?? cleaned.artist,
+        album: lyricsRecord?.album ?? media?.album ?? '',
+        lyricsText,
+        isSynced,
+      },
+    };
+
+    if (isTauriRuntime()) {
+      await tauriInvoke('open_settings_window', { action: payload });
+    } else if (onOpenSettingsBrowser) {
+      onOpenSettingsBrowser(payload);
     }
   };
 
@@ -409,7 +435,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ onOpenSettingsBrowser 
             <button
               className="icon-btn"
               title="Edit / Add manual lyrics"
-              onClick={handleOpenSettings}
+              onClick={handleOpenManualLyricsEditor}
             >
               <Edit3 size={12} />
             </button>
@@ -476,7 +502,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ onOpenSettingsBrowser 
           No lyrics found for "{media.title}".
           {!clickThrough && (
             <div>
-              <button className="overlay-link-btn" onClick={handleOpenSettings}>
+              <button className="overlay-link-btn" onClick={handleOpenManualLyricsEditor}>
                 Add Manual Lyrics
               </button>
             </div>

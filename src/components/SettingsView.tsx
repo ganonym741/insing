@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Coffee,
@@ -27,6 +27,7 @@ import {
 } from '../lib/platform';
 import {
   deleteLyricsRecord,
+  getSavedLyrics,
   loadAppConfig,
   loadLyricsLibrary,
   saveAppConfig,
@@ -48,13 +49,15 @@ import {
   type AppearanceMode,
   type InstalledPackMeta,
   type NowPlayingState,
+  type OpenLibraryEditorPayload,
   type SavedLyricsRecord,
+  type SettingsTabId,
   type TextAlign,
   type TransliterationDisplayMode,
   type TransliterationPackPayload,
 } from '../types';
 
-type TabId = 'appearance' | 'library' | 'packs' | 'media' | 'support';
+type TabId = SettingsTabId;
 
 const FONT_PRESETS = [
   { label: 'Inter / System Sans', value: 'Inter, "Segoe UI", system-ui, -apple-system, sans-serif' },
@@ -122,7 +125,15 @@ const SAMPLE_TRACKS: Array<{ label: string; media: NowPlayingState }> = [
   },
 ];
 
-export const SettingsView: React.FC = () => {
+interface SettingsViewProps {
+  initialAction?: OpenLibraryEditorPayload | null;
+  onActionConsumed?: () => void;
+}
+
+export const SettingsView: React.FC<SettingsViewProps> = ({
+  initialAction,
+  onActionConsumed,
+}) => {
   const [activeTab, setActiveTab] = useState<TabId>('appearance');
   const [config, setConfig] = useState<AppConfig>(DEFAULT_APP_CONFIG);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -135,6 +146,9 @@ export const SettingsView: React.FC = () => {
   const [editorAlbum, setEditorAlbum] = useState('');
   const [editorLyrics, setEditorLyrics] = useState('');
   const [editorIsSynced, setEditorIsSynced] = useState(true);
+
+  const editorCardRef = useRef<HTMLDivElement | null>(null);
+  const editorTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Transliteration Packs state
   const [installedPacks, setInstalledPacks] = useState<InstalledPackMeta[]>([]);
@@ -159,6 +173,35 @@ export const SettingsView: React.FC = () => {
     setLoadedPayloads(payloads);
   };
 
+  const applyEditorAction = useCallback((payload: OpenLibraryEditorPayload) => {
+    setActiveTab(payload.tab);
+    if (payload.prefill) {
+      setEditorTitle(payload.prefill.title);
+      setEditorArtist(payload.prefill.artist);
+      setEditorAlbum(payload.prefill.album);
+      setEditorLyrics(payload.prefill.lyricsText);
+      setEditorIsSynced(payload.prefill.isSynced);
+      if (payload.prefill.lyricsText.trim()) {
+        setStatusMsg(
+          `Editing current lyrics for "${payload.prefill.title || 'current track'}".`
+        );
+      } else if (payload.prefill.title.trim()) {
+        setStatusMsg(`Ready to add manual lyrics for "${payload.prefill.title}".`);
+      }
+      window.setTimeout(() => {
+        editorCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        editorTextareaRef.current?.focus();
+      }, 60);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (initialAction) {
+      applyEditorAction(initialAction);
+      onActionConsumed?.();
+    }
+  }, [initialAction, applyEditorAction, onActionConsumed]);
+
   useEffect(() => {
     (async () => {
       const cfg = await loadAppConfig();
@@ -169,6 +212,12 @@ export const SettingsView: React.FC = () => {
         try {
           const media = await tauriInvoke<NowPlayingState | null>('get_now_playing');
           setNowPlaying(media);
+          const pending = await tauriInvoke<OpenLibraryEditorPayload | null>(
+            'consume_pending_settings_action'
+          );
+          if (pending) {
+            applyEditorAction(pending);
+          }
         } catch {
           // ignore
         }
@@ -186,6 +235,9 @@ export const SettingsView: React.FC = () => {
       tauriListen<TabId>('navigate-settings-tab', (tab) => {
         setActiveTab(tab);
       }).then((u) => cleanups.push(u));
+      tauriListen<OpenLibraryEditorPayload>('open-library-editor', (payload) => {
+        applyEditorAction(payload);
+      }).then((u) => cleanups.push(u));
     } else if (typeof window !== 'undefined') {
       const onMedia = (e: Event) => {
         setNowPlaying((e as CustomEvent<NowPlayingState | null>).detail);
@@ -195,7 +247,7 @@ export const SettingsView: React.FC = () => {
     }
 
     return () => cleanups.forEach((fn) => fn());
-  }, []);
+  }, [applyEditorAction]);
 
   const updateConfig = async (patch: Partial<AppConfig>) => {
     const next = { ...config, ...patch };
@@ -211,7 +263,7 @@ export const SettingsView: React.FC = () => {
     }
   };
 
-  const handleUseCurrentTrack = () => {
+  const handleUseCurrentTrack = async () => {
     if (!nowPlaying) {
       setStatusMsg('No active media session detected right now.');
       return;
@@ -222,6 +274,19 @@ export const SettingsView: React.FC = () => {
     setEditorTitle(cleaned.title);
     setEditorArtist(cleaned.artist);
     setEditorAlbum(nowPlaying.album);
+
+    const existing =
+      (await getSavedLyrics(makeSongKey(cleaned.title, cleaned.artist))) ??
+      (await getSavedLyrics(makeSongKey(nowPlaying.title, nowPlaying.artist)));
+    if (existing) {
+      setEditorLyrics(existing.syncedLyrics || existing.plainLyrics);
+      setEditorIsSynced(Boolean(existing.syncedLyrics));
+      setStatusMsg(`Loaded current track and existing lyrics for "${cleaned.title}".`);
+    } else {
+      setEditorLyrics('');
+      setEditorIsSynced(true);
+      setStatusMsg(`Filled track info for "${cleaned.title}". Paste lyrics below.`);
+    }
   };
 
   const handleSaveManualLyrics = async () => {
@@ -272,6 +337,8 @@ export const SettingsView: React.FC = () => {
     setEditorAlbum(rec.album);
     setEditorLyrics(rec.syncedLyrics || rec.plainLyrics);
     setEditorIsSynced(Boolean(rec.syncedLyrics));
+    editorCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    editorTextareaRef.current?.focus();
   };
 
   const handleDeleteRecord = async (songKey: string) => {
@@ -400,7 +467,7 @@ export const SettingsView: React.FC = () => {
               Customize transparency, fonts, colors, layout, and click-through behavior.
             </p>
 
-            <div className="card">
+            <div className="card" ref={editorCardRef}>
               <h2 className="card-title">Window & Overlay Behavior</h2>
               <div className="form-grid">
                 <div className="field">
@@ -485,7 +552,7 @@ export const SettingsView: React.FC = () => {
               </div>
             </div>
 
-            <div className="card">
+            <div className="card" ref={editorCardRef}>
               <h2 className="card-title">Typography & Transliteration Display</h2>
               <div className="form-grid">
                 <div className="field">
@@ -637,7 +704,7 @@ export const SettingsView: React.FC = () => {
               online sources miss a track.
             </p>
 
-            <div className="card">
+            <div className="card" ref={editorCardRef}>
               <h2 className="card-title">Caching & Matching Preferences</h2>
               <div className="checkbox-row">
                 <div>
@@ -669,7 +736,7 @@ export const SettingsView: React.FC = () => {
               </div>
             </div>
 
-            <div className="card">
+            <div className="card" ref={editorCardRef}>
               <div
                 style={{
                   display: 'flex',
@@ -718,6 +785,7 @@ export const SettingsView: React.FC = () => {
               <div className="field" style={{ marginBottom: 12 }}>
                 <label>Lyrics (Plain text or LRC timestamps like [00:12.34])</label>
                 <textarea
+                  ref={editorTextareaRef}
                   className="textarea"
                   placeholder="[00:12.34] This was a triumph..."
                   value={editorLyrics}
@@ -749,7 +817,7 @@ export const SettingsView: React.FC = () => {
               </div>
             </div>
 
-            <div className="card">
+            <div className="card" ref={editorCardRef}>
               <div
                 style={{
                   display: 'flex',
@@ -816,7 +884,7 @@ export const SettingsView: React.FC = () => {
               installed—no API keys or subscriptions.
             </p>
 
-            <div className="card">
+            <div className="card" ref={editorCardRef}>
               <div
                 style={{
                   display: 'flex',
@@ -882,7 +950,7 @@ export const SettingsView: React.FC = () => {
               })}
             </div>
 
-            <div className="card">
+            <div className="card" ref={editorCardRef}>
               <h2 className="card-title">Offline Transliteration Test</h2>
               <div className="field" style={{ marginBottom: 10 }}>
                 <label>Sample Text (uses only installed packs)</label>
@@ -907,7 +975,7 @@ export const SettingsView: React.FC = () => {
               MPRIS) or simulate a track for testing.
             </p>
 
-            <div className="card">
+            <div className="card" ref={editorCardRef}>
               <h2 className="card-title">Live OS Media Session</h2>
               {nowPlaying ? (
                 <div style={{ fontSize: 13, lineHeight: 1.7 }}>
@@ -939,7 +1007,7 @@ export const SettingsView: React.FC = () => {
               )}
             </div>
 
-            <div className="card">
+            <div className="card" ref={editorCardRef}>
               <h2 className="card-title">Simulate Playing Track (for Testing)</h2>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {SAMPLE_TRACKS.map((sample) => (
@@ -969,7 +1037,7 @@ export const SettingsView: React.FC = () => {
               developer and the free lyrics database powering it.
             </p>
 
-            <div className="card">
+            <div className="card" ref={editorCardRef}>
               <h2 className="card-title">Support Insing Developer (gdeev)</h2>
               <p style={{ fontSize: 13, color: '#cbd5e1', marginTop: 0, lineHeight: 1.6 }}>
                 Built and maintained as a free cross-platform desktop app with no subscriptions or
@@ -992,7 +1060,7 @@ export const SettingsView: React.FC = () => {
               </div>
             </div>
 
-            <div className="card">
+            <div className="card" ref={editorCardRef}>
               <h2 className="card-title">Support LRCLIB (lrclib.net)</h2>
               <p style={{ fontSize: 13, color: '#cbd5e1', marginTop: 0, lineHeight: 1.6 }}>
                 Synced and plain lyrics are fetched for free without API keys from{' '}

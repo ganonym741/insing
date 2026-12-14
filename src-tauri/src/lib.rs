@@ -14,6 +14,7 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 use tokio::sync::Mutex;
 
 struct OverlayLockState(Arc<AtomicBool>);
+struct PendingSettingsAction(std::sync::Mutex<Option<serde_json::Value>>);
 
 #[tauri::command]
 async fn get_now_playing(
@@ -52,14 +53,35 @@ fn set_overlay_always_on_top(app: AppHandle, on_top: bool) -> Result<(), String>
     Ok(())
 }
 
-#[tauri::command]
-fn open_settings_window(app: AppHandle) -> Result<(), String> {
+fn focus_settings_window(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("settings") {
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
     }
+}
+
+#[tauri::command]
+fn open_settings_window(
+    app: AppHandle,
+    pending: State<'_, PendingSettingsAction>,
+    action: Option<serde_json::Value>,
+) -> Result<(), String> {
+    if let Some(val) = action {
+        if let Ok(mut guard) = pending.0.lock() {
+            *guard = Some(val.clone());
+        }
+        let _ = app.emit("open-library-editor", val);
+    }
+    focus_settings_window(&app);
     Ok(())
+}
+
+#[tauri::command]
+fn consume_pending_settings_action(
+    pending: State<'_, PendingSettingsAction>,
+) -> Option<serde_json::Value> {
+    pending.0.lock().ok().and_then(|mut guard| guard.take())
 }
 
 #[tauri::command]
@@ -121,12 +143,14 @@ fn toggle_lock_from_system(app: &AppHandle) {
 pub fn run() {
     let media_state: SharedMediaState = Arc::new(Mutex::new(None));
     let lock_state = OverlayLockState(Arc::new(AtomicBool::new(false)));
+    let pending_settings = PendingSettingsAction(std::sync::Mutex::new(None));
 
     let toggle_lock_shortcut = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyL);
 
     tauri::Builder::default()
         .manage(media_state.clone())
         .manage(lock_state)
+        .manage(pending_settings)
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(
@@ -188,10 +212,10 @@ pub fn run() {
                         toggle_lock_from_system(app_handle);
                     }
                     "open_settings" => {
-                        let _ = open_settings_window(app_handle.clone());
+                        focus_settings_window(app_handle);
                     }
                     "open_support" => {
-                        let _ = open_settings_window(app_handle.clone());
+                        focus_settings_window(app_handle);
                         let _ = app_handle.emit("navigate-settings-tab", "support");
                     }
                     "quit" => {
@@ -214,6 +238,7 @@ pub fn run() {
             get_click_through,
             set_overlay_always_on_top,
             open_settings_window,
+            consume_pending_settings_action,
             open_external_url,
             quit_app,
             toggle_overlay_visibility,

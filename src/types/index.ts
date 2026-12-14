@@ -121,6 +121,21 @@ export interface InstalledPackMeta {
   installedAtMs: number;
 }
 
+export type SettingsTabId = 'appearance' | 'library' | 'packs' | 'media' | 'support';
+
+export interface LibraryEditorPrefill {
+  title: string;
+  artist: string;
+  album: string;
+  lyricsText: string;
+  isSynced: boolean;
+}
+
+export interface OpenLibraryEditorPayload {
+  tab: SettingsTabId;
+  prefill?: LibraryEditorPrefill;
+}
+
 export interface TransliterationPackPayload {
   id: string;
   name: string;
